@@ -6,3 +6,7 @@ requests>=2.28
 # Optional:
 # lupa            # Steam scan with the built-in Lua script
 # nvidia-ml-py    # extra NVIDIA GPU readings
+
+# System tray icon (Windows only; without these the app just runs in the console window)
+pystray>=0.19; sys_platform == "win32"
+Pillow>=10.0; sys_platform == "win32"

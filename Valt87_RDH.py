@@ -30,8 +30,8 @@ OPENRGB_HOST = os.environ.get('OPENRGB_HOST', '127.0.0.1')       # OpenRGB SDK s
 OPENRGB_PORT = int(os.environ.get('OPENRGB_PORT', 6742))
 LHM_URL = os.environ.get('LHM_URL', 'http://localhost:8085/data.json')   # LibreHardwareMonitor web server
 WEB_PORT = int(os.environ.get('PORT', 5010))                      # dashboard port
-APP_VERSION = '1.0.8'
-UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Remote-Dash-Hub')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
+APP_VERSION = '1.0.9'
+UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Valt87_RDH')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
 
 orgb_client = None
 is_connected = False
@@ -3060,7 +3060,270 @@ def handle_weather(data):
         'daily': [{'day_name': 'Mon', 'max_temp': '75', 'min_temp': '60', 'icon': '⚡'}]
     })
 
+# =====================================================================
+#  SYSTEM TRAY (Windows). Starting the script hides the console window and leaves an icon near the clock.
+#  Needs:  pip install pystray pillow     (without them the app runs in the console exactly as before)
+#  Troubleshooting: run  python Valt87_RDH.py --console  to keep the console window and skip the tray.
+# =====================================================================
+TRAY_NAME = 'Valt87_RDH'
+_IS_WIN = (os.name == 'nt')
+_tray_mutex = None
+
+def _tray_svg_polys(d, k, ox, oy):
+    """Tiny SVG path reader (absolute M, C, Z only) -> list of point lists in pixels."""
+    toks = re.findall(r'[MCZ]|-?\d+(?:\.\d+)?', d)
+    polys, cur, i = [], [], 0
+    while i < len(toks):
+        t = toks[i]
+        if t == 'M':
+            cur = [(float(toks[i + 1]), float(toks[i + 2]))]
+            i += 3
+        elif t == 'C':
+            i += 1
+            while i < len(toks) and not toks[i].isalpha():
+                (x0, y0), (x1, y1, x2, y2, x3, y3) = cur[-1], [float(v) for v in toks[i:i + 6]]
+                for n in range(1, 49):
+                    u = n / 48.0
+                    a, b, c, e = (1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3
+                    cur.append((a * x0 + b * x1 + c * x2 + e * x3, a * y0 + b * y1 + c * y2 + e * y3))
+                i += 6
+        elif t == 'Z':
+            polys.append(cur)
+            cur = []
+            i += 1
+        else:
+            i += 1
+    if len(cur) > 1:
+        polys.append(cur)
+    return [[(ox + x * k, oy + y * k) for x, y in p] for p in polys]
+
+def _tray_icon_image(size=64):
+    """The tray icon, drawn in code so no image file is needed next to the script."""
+    from PIL import Image, ImageDraw
+    S = 512
+    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    def layer(draw_fn):
+        lay = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        draw_fn(ImageDraw.Draw(lay))
+        img.alpha_composite(lay)
+    amber, dark = (232, 190, 40, 255), (13, 11, 0, 255)
+    d.rounded_rectangle((0, 0, S - 1, S - 1), radius=int(S * 0.2), fill=(15, 13, 3, 255), outline=(212, 175, 55, 255), width=int(S * 0.03))
+    k, o = S / 100.0 * 0.84, S * 0.08
+    box = lambda r: (o + (50 - r) * k, o + (50 - r) * k, o + (50 + r) * k, o + (50 + r) * k)
+    d.ellipse(box(46), outline=amber, width=max(2, int(5 * k)))
+    for a, b in ((270, 330), (30, 90), (150, 210)):
+        d.pieslice(box(38), a, b, fill=amber)
+    d.ellipse(box(14), fill=dark)
+    d.ellipse(box(8), fill=amber)
+    return img.resize((size, size), Image.LANCZOS)
+
+def _tray_lan_ip():
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('10.255.255.255', 1))
+        return s.getsockname()[0]
+    except Exception:
+        return '127.0.0.1'
+    finally:
+        s.close()
+
+class _CappedLog:
+    """Stands in for stdout/stderr when there is no console; keeps the log file small."""
+    encoding = 'utf-8'
+    errors = 'replace'
+    def __init__(self, path, cap=300000):
+        self.path, self.cap, self.size, self.lock = path, cap, 0, threading.Lock()
+        self.f = open(path, 'w', encoding='utf-8', errors='replace', buffering=1)
+    def write(self, s):
+        try:
+            with self.lock:
+                self.f.write(s)
+                self.size += len(s)
+                if self.size > self.cap:
+                    self.f.close()
+                    with open(self.path, 'r', encoding='utf-8', errors='replace') as r:
+                        tail = r.read()[-(self.cap // 4):]
+                    self.f = open(self.path, 'w', encoding='utf-8', errors='replace', buffering=1)
+                    self.f.write(tail)
+                    self.size = len(tail)
+        except Exception:
+            pass
+        return len(s)
+    def flush(self):
+        try:
+            self.f.flush()
+        except Exception:
+            pass
+    def isatty(self):
+        return False
+
+def _tray_log_path():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), TRAY_NAME + '.log')
+
+def _tray_hold_instance():
+    """True if this is the only running copy (a named Windows mutex). A restart waits for the old copy to exit."""
+    import ctypes
+    global _tray_mutex
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateMutexW.restype = ctypes.c_void_p
+    for _ in range(40 if os.environ.get('RDH_RESTART') else 1):
+        h = k.CreateMutexW(None, False, 'Local\\' + TRAY_NAME + '_tray')
+        if ctypes.get_last_error() != 183:      # 183 = already exists
+            _tray_mutex = h
+            return True
+        k.CloseHandle(ctypes.c_void_p(h))
+        time.sleep(0.5)
+    return False
+
+def _tray_instance_running():
+    import ctypes
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.OpenMutexW.restype = ctypes.c_void_p
+    h = k.OpenMutexW(0x00100000, False, 'Local\\' + TRAY_NAME + '_tray')
+    if h:
+        k.CloseHandle(ctypes.c_void_p(h))
+        return True
+    return False
+
+_RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
+
+def _tray_pythonw():
+    exe = sys.executable
+    if os.path.basename(exe).lower() == 'pythonw.exe':
+        return exe
+    return os.path.join(os.path.dirname(exe), 'pythonw.exe')
+
+def _tray_startup_on():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
+            winreg.QueryValueEx(key, TRAY_NAME)
+        return True
+    except Exception:
+        return False
+
+def _tray_startup_toggle(icon=None, item=None):
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        if _tray_startup_on():
+            winreg.DeleteValue(key, TRAY_NAME)
+        else:
+            winreg.SetValueEx(key, TRAY_NAME, 0, winreg.REG_SZ, '"%s" "%s"' % (_tray_pythonw(), os.path.abspath(__file__)))
+
+def _tray_detached_flags():
+    return 0x00000008 | 0x00000200 | 0x08000000     # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
+
+def _tray_run_icon():
+    import webbrowser
+    import pystray
+    here = os.path.dirname(os.path.abspath(__file__))
+    url = 'http://localhost:%d' % WEB_PORT
+    state = {}
+    def say(msg):
+        try:
+            state['icon'].notify(msg, TRAY_NAME)
+        except Exception:
+            pass
+    def open_dash(icon=None, item=None):
+        webbrowser.open(url)
+    def copy_link(icon=None, item=None):
+        link = 'http://%s:%d' % (_tray_lan_ip(), WEB_PORT)
+        try:
+            subprocess.run(['clip'], input=link.encode('ascii'), creationflags=0x08000000, timeout=5)
+            say('Copied ' + link + ' (paste it into a browser or phone).')
+        except Exception:
+            say('Hub address: ' + link)
+    def open_log(icon=None, item=None):
+        try:
+            os.startfile(_tray_log_path())
+        except Exception:
+            say('No log file yet.')
+    def open_folder(icon=None, item=None):
+        os.startfile(here)
+    def toggle_startup(icon=None, item=None):
+        try:
+            _tray_startup_toggle()
+            say('Starts with Windows: ' + ('on' if _tray_startup_on() else 'off'))
+        except Exception as e:
+            say('Could not change startup: %s' % e)
+    def restart(icon=None, item=None):
+        subprocess.Popen([sys.executable, os.path.abspath(__file__)] + sys.argv[1:], cwd=here,
+                         env=dict(os.environ, RDH_RESTART='1'), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                         creationflags=_tray_detached_flags())
+        icon.stop()
+        os._exit(0)
+    def quit_app(icon=None, item=None):
+        icon.stop()
+        os._exit(0)
+    menu = pystray.Menu(
+        pystray.MenuItem('%s  v%s  (port %d)' % (TRAY_NAME, APP_VERSION, WEB_PORT), None, enabled=False),
+        pystray.MenuItem('Open dashboard', open_dash, default=True),
+        pystray.MenuItem('Copy Hub address', copy_link),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem('Open log', open_log),
+        pystray.MenuItem('Open app folder', open_folder),
+        pystray.MenuItem('Start with Windows', toggle_startup, checked=lambda item: _tray_startup_on()),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem('Restart', restart),
+        pystray.MenuItem('Exit', quit_app))
+    icon = pystray.Icon(TRAY_NAME, _tray_icon_image(64), '%s v%s' % (TRAY_NAME, APP_VERSION), menu)
+    state['icon'] = icon
+    def ready(ic):
+        ic.visible = True
+        say('Running. Right-click this icon for options.')
+    icon.run_detached(setup=ready)
+
+def _tray_boot():
+    """Windows only: relaunch without a console, then show the tray icon. Any problem falls back to the console."""
+    if not _IS_WIN or '--console' in sys.argv or os.environ.get('RDH_CONSOLE'):
+        return
+    try:
+        import pystray                      # noqa: F401
+        from PIL import Image               # noqa: F401
+    except Exception:
+        print('Tip: run  pip install pystray pillow  to hide this window in the system tray.')
+        return
+    if sys.stdout is not None and os.path.basename(sys.executable).lower() != 'pythonw.exe':
+        pyw = _tray_pythonw()
+        if not os.path.exists(pyw):
+            return
+        try:
+            child = subprocess.Popen([pyw, os.path.abspath(__file__)] + sys.argv[1:], cwd=os.path.dirname(os.path.abspath(__file__)),
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     close_fds=True, creationflags=_tray_detached_flags())
+        except OSError:
+            return
+        print('%s is moving to the system tray (look near the clock)...' % TRAY_NAME)
+        for _ in range(60):                 # wait up to 15 s for the tray copy to report in
+            time.sleep(0.25)
+            if _tray_instance_running():
+                sys.exit(0)
+            if child.poll() is not None:
+                print('Could not start in the tray, so it will run in this window. Use --console to skip the tray.')
+                return
+        sys.exit(0)
+    # this is the windowless copy
+    try:
+        log = _CappedLog(_tray_log_path())
+    except OSError:
+        log = open(os.devnull, 'w')
+    sys.stdout = sys.stderr = log
+    import logging
+    logging.getLogger('werkzeug').setLevel(logging.WARNING)     # no line per page request in the log
+    if not _tray_hold_instance():
+        import webbrowser
+        webbrowser.open('http://localhost:%d' % WEB_PORT)       # already running: just open it
+        os._exit(0)
+    try:
+        _tray_run_icon()
+    except Exception as e:
+        print('Tray icon failed: %s' % e)
+
 if __name__ == '__main__':
+    _tray_boot()     # Windows: moves the app into the system tray (does nothing without pystray + pillow)
     # debug/reloader off: the reloader starts a second copy of Python (double the memory)
     try:
         socketio.run(app, host='0.0.0.0', port=WEB_PORT, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)
