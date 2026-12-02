@@ -30,7 +30,7 @@ OPENRGB_HOST = os.environ.get('OPENRGB_HOST', '127.0.0.1')       # OpenRGB SDK s
 OPENRGB_PORT = int(os.environ.get('OPENRGB_PORT', 6742))
 LHM_URL = os.environ.get('LHM_URL', 'http://localhost:8085/data.json')   # LibreHardwareMonitor web server
 WEB_PORT = int(os.environ.get('PORT', 5010))                      # dashboard port
-APP_VERSION = '1.0.7'
+APP_VERSION = '1.0.8'
 UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Remote-Dash-Hub')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
 
 orgb_client = None
@@ -1014,7 +1014,9 @@ DASHBOARD_HTML = """
                     <div class="flex gap-2">
                         <input type="text" id="spotify-url-input" placeholder="Paste Spotify Broadcast Link..." class="no-drag w-full bg-rd-body card-input border border-neutral-700/50 rounded p-2 text-neutral-200 outline-none focus:ring-1 focus:ring-neutral-500 text-xs">
                         <button id="spotify-load-btn" onclick="updateSpotifyEmbed()" class="no-drag px-3 py-2 bg-neutral-500/20 hover:bg-neutral-500/40 text-neutral-300 border border-neutral-500/50 rounded font-bold transition text-xs">Tune</button>
+                        <button id="spotify-reset-btn" onclick="resetSpotifyEmbed()" title="Back to the default playlist" class="no-drag px-3 py-2 bg-neutral-950/60 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 rounded font-bold transition text-xs">Reset</button>
                     </div>
+                    <p id="spotify-status" class="text-[10px] text-neutral-500">Tune saves your playlist, and it loads every time the hub starts. Reset returns to the default.</p>
                 </div>
             </div>
 
@@ -1360,13 +1362,29 @@ DASHBOARD_HTML = """
 
         // live clock now lives in startClock()/stopClock() (Hub Cast stream switch)
 
-        function updateSpotifyEmbed() {
+        async function updateSpotifyEmbed() {
             const val = document.getElementById('spotify-url-input').value.trim();
-            if (val) {
-                const url = val.includes("open.spotify.com/") && !val.includes("/embed/") ? val.replace("open.spotify.com/", "open.spotify.com/embed/") : val;
-                document.getElementById('spotify-iframe').dataset.src = url;
+            const status = document.getElementById('spotify-status');
+            if (!val) return;
+            try {
+                const res = await fetch('/spotify/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: val }) });
+                const data = await res.json();
+                if (!data.ok) { status.textContent = data.error || 'Could not save'; return; }
+                document.getElementById('spotify-iframe').dataset.src = data.url;
+                status.textContent = 'Saved. This playlist loads every time the hub starts.';
                 syncLazyContent();
-            }
+            } catch (e) { status.textContent = 'Could not save. Is the hub running?'; }
+        }
+        async function resetSpotifyEmbed() {
+            const status = document.getElementById('spotify-status');
+            try {
+                const data = await (await fetch('/spotify/reset', { method: 'POST' })).json();
+                if (!data.ok) { status.textContent = data.error || 'Could not reset'; return; }
+                document.getElementById('spotify-url-input').value = '';
+                document.getElementById('spotify-iframe').dataset.src = data.url;
+                status.textContent = 'Back to the default playlist.';
+                syncLazyContent();
+            } catch (e) { status.textContent = 'Could not reset. Is the hub running?'; }
         }
 
         const audioEngine = document.getElementById('vlc-audio-engine');
@@ -2112,10 +2130,60 @@ DASHBOARD_HTML = """
 </html>
 """
 
+# ---- Music Streamer playlist: remembered in spotify_playlist.json next to the script ----
+DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/embed/playlist/5RI1Q9tVzZkQInxpYmrARl'
+SPOTIFY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spotify_playlist.json")
+_SPOTIFY_RE = re.compile(r'^https://open\.spotify\.com/(?:embed/)?(?:intl-[a-z]{2}/)?(playlist|album|track|artist|show|episode)/([A-Za-z0-9]{10,40})(?:[/?#].*)?$')
+_spotify_lock = threading.Lock()
+
+def normalize_spotify_url(url):
+    """Any open.spotify.com link -> its embed address, or None if it is not a Spotify link."""
+    m = _SPOTIFY_RE.match(str(url).strip())
+    return f"https://open.spotify.com/embed/{m.group(1)}/{m.group(2)}" if m else None
+
+def load_spotify_url():
+    try:
+        with open(SPOTIFY_FILE, encoding="utf-8") as f:
+            url = normalize_spotify_url(json.load(f).get("url", ""))
+        return url or DEFAULT_SPOTIFY_URL
+    except (OSError, ValueError, AttributeError):
+        return DEFAULT_SPOTIFY_URL
+
+def save_spotify_url(url):
+    tmp = SPOTIFY_FILE + ".tmp"
+    with _spotify_lock:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"url": url}, f)
+        os.replace(tmp, SPOTIFY_FILE)
+
+@app.route('/spotify/save', methods=['POST'])
+def spotify_save():
+    url = normalize_spotify_url((request.get_json(silent=True) or {}).get('url', ''))
+    if not url:
+        return jsonify({"ok": False, "error": "Paste a Spotify link (open.spotify.com/...)"}), 400
+    try:
+        save_spotify_url(url)
+    except OSError:
+        return jsonify({"ok": False, "error": "Could not save. Is the hub folder writable?"}), 500
+    return jsonify({"ok": True, "url": url})
+
+@app.route('/spotify/reset', methods=['POST'])
+def spotify_reset():
+    try:
+        with _spotify_lock:
+            os.remove(SPOTIFY_FILE)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return jsonify({"ok": False, "error": "Could not reset"}), 500
+    return jsonify({"ok": True, "url": DEFAULT_SPOTIFY_URL})
+
 @app.route('/')
 def index():
     # page has no template tags, so serve it as-is (skips compiling a 120 KB Jinja template on every load)
-    return Response(DASHBOARD_HTML, mimetype='text/html')
+    saved = load_spotify_url()
+    html = DASHBOARD_HTML if saved == DEFAULT_SPOTIFY_URL else DASHBOARD_HTML.replace(DEFAULT_SPOTIFY_URL, saved, 1)
+    return Response(html, mimetype='text/html')
 
 # =====================================================================
 #  LEAN BACKEND HELPERS (memory / CPU savers, Steam launcher, storage)
