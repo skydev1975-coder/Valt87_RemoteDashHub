@@ -161,6 +161,7 @@ PORT=8080 python3 Valt87_RDH.py
 | File | Purpose |
 |---|---|
 | `zone_names.json` | Your custom RGB zone names. Created next to the script when you rename a zone, either in the app or by editing the file. |
+| `spotify_playlist.json` | Your saved Music Streamer playlist. Created when you press Tune; Reset deletes it and returns to the default playlist. |
 | `steam_games.lua` | *Optional.* The Steam scanner used by Game Locker (needs `lupa`). The same script is built into `Valt87_RDH.py`, so the hub works without this file. Edit it to change how games are found. |
 
 ---
