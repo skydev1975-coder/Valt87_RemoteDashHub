@@ -50,6 +50,17 @@ Tuned for portrait phones (tested on a Samsung S23) as well as desktop browsers.
 
 ---
 
+## Arrange your dashboard
+
+Every card can be moved, resized and folded away, so you can set up the dashboard however you like:
+
+- **Move:** drag a card by its **⋮⋮** handle and drop it where you want it.
+- **Span:** switches a card between half and full width (on wider screens; phones show one card per row).
+- **Hide:** folds a card down to its title bar. Click it again to open the card back up.
+- **🔄 Reset Dashboard:** puts every card back to the default layout.
+
+Your layout is saved in your browser, so each phone, tablet or PC keeps its own setup.
+
 ## Requirements
 
 ### On the PC that runs the hub
