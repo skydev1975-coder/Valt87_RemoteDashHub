@@ -71,7 +71,7 @@ The hub runs without any of these. A card with nothing connected just shows empt
 ## Installation
 
 ### 1. Download
-Download `Valt87_RDH.py` and `requirements.txt` from this repo into one folder. Or clone it:
+Download `Valt87_RDH.py`, `requirements.txt` and `steam_games.lua` from this repo into one folder. Or clone it:
 ```bash
 git clone https://github.com/skydev1975-coder/Remote-Dash-Hub.git
 ```
@@ -161,7 +161,18 @@ PORT=8080 python3 Valt87_RDH.py
 | File | Purpose |
 |---|---|
 | `zone_names.json` | Your custom RGB zone names. Created next to the script when you rename a zone, either in the app or by editing the file. |
-| `steam_games.lua` | *Optional.* If you put an edited copy next to the script, it replaces the built-in Steam scanner. |
+| `steam_games.lua` | *Optional.* The Steam scanner used by Game Locker (needs `lupa`). The same script is built into `Valt87_RDH.py`, so the hub works without this file. Edit it to change how games are found. |
+
+---
+
+## What's in this repo
+
+| File | What it is |
+|---|---|
+| `Valt87_RDH.py` | The whole hub: server and dashboard page in one file |
+| `requirements.txt` | Python packages to install |
+| `steam_games.lua` | Editable Steam scanner (optional) |
+| `README.md` | This guide |
 
 Layout, card order, DPI/font size, the Vault Door state and the Stream On/Off state are stored in your **browser**, so each device keeps its own setup.
 
@@ -210,7 +221,3 @@ If you enjoy Valt87, you can support development:
 - Uses [OpenRGB](https://openrgb.org/), [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), [Flask](https://flask.palletsprojects.com/), [Flask-SocketIO](https://flask-socketio.readthedocs.io/), [openrgb-python](https://github.com/jath03/openrgb-python), [psutil](https://github.com/giampaolo/psutil), [Tailwind CSS](https://tailwindcss.com/) and [wttr.in](https://wttr.in/)
 
 Valt87 is an original retro-terminal design. It is not affiliated with or endorsed by any game, studio or franchise.
-
-## License
-
-Released under the [MIT License](LICENSE).
