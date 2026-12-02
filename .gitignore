@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.env
+
+# Your own settings (created when the hub runs)
+zone_names.json
+
+# Windows
+Thumbs.db
+desktop.ini
