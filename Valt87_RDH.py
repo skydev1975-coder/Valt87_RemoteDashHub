@@ -1,7 +1,7 @@
 # ==============================================================================
-# Remote Dash Hub
+# Remote Dash Hub - Valt87 theme
 # Web dashboard for OpenRGB lighting, LibreHardwareMonitor sensors, Steam launcher,
-# media and weather. Run:  python remote_dash_hub.py   then open http://localhost:5010
+# media and weather. Run:  python Valt87_RDH.py   then open http://localhost:5010
 # Setup guide: README.md
 # ==============================================================================
 
