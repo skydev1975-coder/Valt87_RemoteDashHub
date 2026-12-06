@@ -273,3 +273,7 @@ If you enjoy Valt87, you can support development:
 - Uses [OpenRGB](https://openrgb.org/), [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), [Flask](https://flask.palletsprojects.com/), [Flask-SocketIO](https://flask-socketio.readthedocs.io/), [openrgb-python](https://github.com/jath03/openrgb-python), [psutil](https://github.com/giampaolo/psutil), [Tailwind CSS](https://tailwindcss.com/) and [wttr.in](https://wttr.in/)
 
 Valt87 is an original retro-terminal design. It is not affiliated with or endorsed by any game, studio or franchise.
+
+---
+
+<sub>Made by **skyDev** · [Anti Ripple](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com) · [Project page](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com/apps/valt87-rdh.html) · [Support skyDev](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com/support.html)</sub>
