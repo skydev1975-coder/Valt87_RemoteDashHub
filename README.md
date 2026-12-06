@@ -42,11 +42,11 @@ A **Vault Door ON/OFF** switch sits in the header.
 ### Dashboard tools
 - Drag cards to reorder them; **Span** and **Hide** buttons on each card
 - **DPI** and **FONTS** size controls, and **Reset Dashboard**
-- **Check for updates**: only runs when you click it. It reads the latest release number from GitHub and never downloads or installs anything. Publish each version as a GitHub release tagged like `v1.0.9` (the `APP_VERSION` at the top of `Valt87_RDH.py`).
+- **Check for updates**: only runs when you click it. It reads the latest release number from GitHub and never downloads or installs anything. Publish each version as a GitHub release tagged like `v1.0.10` (the `APP_VERSION` at the top of `Valt87_RDH.py`).
 - Your layout and settings are saved in the browser
 
 ### Made for phones
-Tuned for portrait phones (tested on a Samsung S23) as well as desktop browsers.
+Tuned for portrait phones (tested on a Samsung Galaxy S23) as well as desktop browsers.
 
 ---
 
