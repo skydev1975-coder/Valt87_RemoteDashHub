@@ -1,10 +1,30 @@
 # ☢ Valt87 — Stealth Remote Dash Hub Theme
 
-**Valt87** is a standalone theme for [Stealth Remote Dash Hub](https://github.com/skydev1975-coder/Stealth_RDH). It's a retro amber CRT "overseer terminal" control panel for your gaming PC that runs in any browser: your phone, a tablet, or a second monitor.
+### Your gaming PC's overseer terminal, in the palm of your hand.
 
-It is one Python file. Run it on your PC, open the page, and you get RGB lighting control, live hardware sensors, a Steam game launcher, a music player, a Spotify embed and weather. Everything is wrapped in a vault-bunker look.
+**Valt87** turns your phone into a retro amber CRT control panel for your whole rig. Run one Python file on your PC, open the dashboard on your phone over Wi-Fi, and the vault is yours to command:
+
+- 🎨 **Reactor Lighting:** change colors and brightness on every RGB device, or black it all out
+- 🌡️ **Vault Diagnostics:** CPU, GPU, memory, fans and drive temperatures in real time
+- 🎮 **Game Locker:** launch any installed Steam game from the couch
+- 📻 **Vault Radio and Tape Deck:** Spotify or your own music files
+- 📡 **Surface Radar:** weather and clock at a glance
+
+No app store and nothing to install on your phone. It works in any browser, on phones, tablets and second monitors. Tip: use your browser's **Add to Home Screen** and it opens like an app.
+
+Valt87 is a standalone theme for [Stealth Remote Dash Hub](https://github.com/skydev1975-coder/Stealth_RemoteDashHub).
 
 > Built on Stealth Remote Dash Hub. The server code is the same as Stealth_RDH. Only the look and the page behavior changed.
+
+## Where the idea came from
+
+Valt87 started with **Fallout 3**.
+
+In the game, Vault 87 is the most feared vault in the Capital Wasteland. It sits behind a wall of radiation, it's where the experiments that created the super mutants took place, and it's where the G.E.C.K. was kept: the device that could bring the wasteland back to life.
+
+I wanted my gaming PC's control panel to feel like sitting at that vault's overseer terminal: amber CRT glow, a bunker full of machines humming behind a giant steel door. So every part of the dashboard got a vault name. The lights became the **Reactor**, the sensors became **Vault Diagnostics**, the Spotify player became **Vault Radio**. And when you're done, you seal the **Vault Door**.
+
+> Valt87 is a fan-made project. It is not affiliated with or endorsed by Bethesda Softworks. Fallout is a trademark of its owner. No game art or logos are used.
 
 ---
 
@@ -73,8 +93,8 @@ The hub runs without any of these. A card with nothing connected just shows empt
 ### 1. Download
 Download `Valt87_RDH.py`, `requirements.txt` and `steam_games.lua` from this repo into one folder. Or clone it:
 ```bash
-git clone https://github.com/skydev1975-coder/Valt87_RDH.git
-cd Valt87_RDH
+git clone https://github.com/skydev1975-coder/Valt87_RemoteDashHub.git
+cd Valt87_RemoteDashHub
 ```
 
 ### 2. Install the Python packages
@@ -238,7 +258,7 @@ If you enjoy Valt87, you can support development:
 
 ## Credits
 
-- Base project: [Stealth Remote Dash Hub](https://github.com/skydev1975-coder/Stealth_RDH)
+- Base project: [Stealth Remote Dash Hub](https://github.com/skydev1975-coder/Stealth_RemoteDashHub)
 - Uses [OpenRGB](https://openrgb.org/), [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor), [Flask](https://flask.palletsprojects.com/), [Flask-SocketIO](https://flask-socketio.readthedocs.io/), [openrgb-python](https://github.com/jath03/openrgb-python), [psutil](https://github.com/giampaolo/psutil), [Tailwind CSS](https://tailwindcss.com/) and [wttr.in](https://wttr.in/)
 
 Valt87 is an original retro-terminal design. It is not affiliated with or endorsed by any game, studio or franchise.
