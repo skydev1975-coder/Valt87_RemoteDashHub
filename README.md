@@ -274,6 +274,10 @@ If you enjoy Valt87, you can support development:
 
 Valt87 is an original retro-terminal design. It is not affiliated with or endorsed by any game, studio or franchise.
 
+## Anti Ripple has moved
+
+The Anti Ripple website moved from Wix to GitHub Pages. Its new home is **[antiripple.github.io](https://antiripple.github.io)**, where you'll find every skyDev app, project pages and support links. The old Wix address forwards there.
+
 ---
 
-<sub>Made by **skyDev** · [Anti Ripple](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com) · [Project page](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com/apps/valt87-rdh.html) · [Support skyDev](https://headless-xupsneyicnd-antiripple-140a.wix-site-host.com/support.html)</sub>
+<sub>Made by **skyDev** · [Anti Ripple](https://antiripple.github.io) · [Project page](https://antiripple.github.io/apps/valt87-rdh.html) · [Support skyDev](https://antiripple.github.io/support.html)</sub>
