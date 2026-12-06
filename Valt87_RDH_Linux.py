@@ -29,8 +29,8 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 OPENRGB_HOST = os.environ.get('OPENRGB_HOST', '127.0.0.1')       # OpenRGB SDK server
 OPENRGB_PORT = int(os.environ.get('OPENRGB_PORT', 6742))
 WEB_PORT = int(os.environ.get('PORT', 5010))                      # dashboard port
-APP_VERSION = '1.0.8'
-UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Remote-Dash-Hub')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
+APP_VERSION = '1.0.10'
+UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Valt87_RDH')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
 
 orgb_client = None
 is_connected = False
