@@ -16,6 +16,12 @@ Valt87 is a standalone theme for [Stealth Remote Dash Hub](https://github.com/sk
 
 > Built on Stealth Remote Dash Hub. The server code is the same as Stealth_RDH. Only the look and the page behavior changed.
 
+## Demo
+
+<a href="https://antiripple.github.io/apps/valt87-rdh.html"><img src="https://antiripple.github.io/assets/video/Valt87_RDH_demo.jpg" width="240" alt="Watch the 26-second demo"></a>
+
+▶ [Watch the 26-second demo](https://antiripple.github.io/assets/video/Valt87_RDH_demo.mp4)
+
 ## Where the idea came from
 
 Valt87 started with **Fallout 3**.
