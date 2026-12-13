@@ -1008,7 +1008,7 @@ DASHBOARD_HTML = """
                 <div class="card-content space-y-3 text-xs">
 
                     <div class="w-full overflow-hidden rounded border border-neutral-700/40 bg-rd-body card-inner shadow-inner">
-                        <iframe id="spotify-iframe" style="border-radius:12px" src="about:blank" data-src="https://open.spotify.com/embed/playlist/5RI1Q9tVzZkQInxpYmrARl" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                        <iframe id="spotify-iframe" style="border-radius:12px" src="about:blank" data-src="https://open.spotify.com/embed/playlist/5f2ymn1EYtOuPbSOesGMvW" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
                     </div>
 
                     <div class="flex gap-2">
@@ -2131,7 +2131,7 @@ DASHBOARD_HTML = """
 """
 
 # ---- Music Streamer playlist: remembered in spotify_playlist.json next to the script ----
-DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/embed/playlist/5RI1Q9tVzZkQInxpYmrARl'
+DEFAULT_SPOTIFY_URL = 'https://open.spotify.com/embed/playlist/5f2ymn1EYtOuPbSOesGMvW'
 SPOTIFY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spotify_playlist.json")
 _SPOTIFY_RE = re.compile(r'^https://open\.spotify\.com/(?:embed/)?(?:intl-[a-z]{2}/)?(playlist|album|track|artist|show|episode)/([A-Za-z0-9]{10,40})(?:[/?#].*)?$')
 _spotify_lock = threading.Lock()
