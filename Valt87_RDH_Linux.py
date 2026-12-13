@@ -29,7 +29,7 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 OPENRGB_HOST = os.environ.get('OPENRGB_HOST', '127.0.0.1')       # OpenRGB SDK server
 OPENRGB_PORT = int(os.environ.get('OPENRGB_PORT', 6742))
 WEB_PORT = int(os.environ.get('PORT', 5010))                      # dashboard port
-APP_VERSION = '1.0.10'
+APP_VERSION = '1.0.11'
 UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Valt87_RemoteDashHub')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
 
 orgb_client = None
@@ -304,6 +304,14 @@ DASHBOARD_HTML = """
         
         .drag-handle { cursor: grab; }
         .drag-handle:active { cursor: active; }
+        /* finger dragging: the handle must not scroll the page */
+        .drag-handle, .sub-drag { touch-action: none; -webkit-user-select: none; user-select: none; }
+        .sub-drag { cursor: grab; padding: 0 0.25rem; margin-left: -0.25rem; }
+        .sub-card.dragging { opacity: 0.45; transform: scale(0.98); }
+        .sub-card.drag-over { border-style: dashed !important; border-color: rgb(var(--rd-accent)) !important; }
+        .fan-edit { padding: 0 0.35rem; line-height: 1.2rem; border-radius: 0.25rem; border: 1px solid rgb(64 64 64 / 0.5); font-size: 0.7rem; opacity: 0.75; }
+        .fan-edit:hover { opacity: 1; }
+        @media (pointer: coarse) { .drag-handle, .sub-drag { padding: 0.35rem 0.45rem; margin: -0.35rem -0.2rem -0.35rem -0.45rem; } }
 
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -678,9 +686,9 @@ DASHBOARD_HTML = """
 
                     <div id="sensor-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                         <!-- CPU Sub-Card -->
-                        <div id="sensor-card-cpu" class="bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
+                        <div id="sensor-card-cpu" data-key="cpu" class="sub-card bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
                             <div class="flex justify-between items-center border-b border-neutral-700/30 pb-1.5">
-                                <h3 class="text-neutral-400 font-bold">CPU</h3>
+                                <h3 class="text-neutral-400 font-bold flex items-center gap-1.5"><span class="sub-drag text-neutral-500 hover:text-neutral-300" title="Drag to move">⋮⋮</span>CPU</h3>
                                 <button onclick="toggleSensorSubCard('cpu')" class="no-drag px-2 py-0.5 rounded bg-neutral-950/80 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 text-xs font-bold transition">Hide</button>
                             </div>
                             <div class="flex justify-between"><span>Clock Speed:</span><span id="cpuFreq" class="font-bold text-neutral-300">0 GHz</span></div>
@@ -691,9 +699,9 @@ DASHBOARD_HTML = """
                         </div>
 
                         <!-- GPU Sub-Card -->
-                        <div id="sensor-card-gpu" class="bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
+                        <div id="sensor-card-gpu" data-key="gpu" class="sub-card bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
                             <div class="flex justify-between items-center border-b border-neutral-700/30 pb-1.5">
-                                <h3 class="text-neutral-400 font-bold">GPU</h3>
+                                <h3 class="text-neutral-400 font-bold flex items-center gap-1.5"><span class="sub-drag text-neutral-500 hover:text-neutral-300" title="Drag to move">⋮⋮</span>GPU</h3>
                                 <button onclick="toggleSensorSubCard('gpu')" class="no-drag px-2 py-0.5 rounded bg-neutral-950/80 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 text-xs font-bold transition">Hide</button>
                             </div>
                             <div class="flex justify-between"><span>Core Clock:</span><span id="gpuClock" class="font-bold text-neutral-300">0 MHz</span></div>
@@ -709,9 +717,9 @@ DASHBOARD_HTML = """
                         </div>
 
                         <!-- DDR Sub-Card -->
-                        <div id="sensor-card-ram" class="bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
+                        <div id="sensor-card-ram" data-key="ram" class="sub-card bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
                             <div class="flex justify-between items-center border-b border-neutral-700/30 pb-1.5">
-                                <h3 class="text-neutral-400 font-bold">DDR</h3>
+                                <h3 class="text-neutral-400 font-bold flex items-center gap-1.5"><span class="sub-drag text-neutral-500 hover:text-neutral-300" title="Drag to move">⋮⋮</span>DDR</h3>
                                 <button onclick="toggleSensorSubCard('ram')" class="no-drag px-2 py-0.5 rounded bg-neutral-950/80 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 text-xs font-bold transition">Hide</button>
                             </div>
                             <div class="flex justify-between"><span>Model:</span><span id="ramBrand" class="font-bold text-neutral-300 text-right truncate ml-2">N/A</span></div>
@@ -723,24 +731,24 @@ DASHBOARD_HTML = """
                         </div>
 
                         <!-- Cooling Sub-Card -->
-                        <div id="sensor-card-cooling" class="bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
+                        <div id="sensor-card-cooling" data-key="cooling" class="sub-card bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm">
                             <div class="flex justify-between items-center border-b border-neutral-700/30 pb-1.5">
-                                <h3 class="text-neutral-400 font-bold">Cooling</h3>
+                                <h3 class="text-neutral-400 font-bold flex items-center gap-1.5"><span class="sub-drag text-neutral-500 hover:text-neutral-300" title="Drag to move">⋮⋮</span>Cooling</h3>
                                 <button onclick="toggleSensorSubCard('cooling')" class="no-drag px-2 py-0.5 rounded bg-neutral-950/80 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 text-xs font-bold transition">Hide</button>
                             </div>
-                            <div class="flex justify-between" id="row-fan1"><span>Fan #1:</span><span id="fan1" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan2"><span>Dual Pump:</span><span id="fan2" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan3"><span>Fan #3:</span><span id="fan3" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan4"><span>Fan #4:</span><span id="fan4" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan5"><span>Fan #5:</span><span id="fan5" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan6"><span>Fan #6:</span><span id="fan6" class="font-bold text-neutral-300">N/A</span></div>
-                            <div class="flex justify-between" id="row-fan7"><span>Fan #7:</span><span id="fan7" class="font-bold text-neutral-300">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan1"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan1"><span id="lbl-fan1" class="truncate">Fan #1:</span><button class="fan-edit no-drag" onclick="startFanRename('fan1')" title="Rename">✎</button></span><span id="fan1" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan2"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan2"><span id="lbl-fan2" class="truncate">Dual Pump:</span><button class="fan-edit no-drag" onclick="startFanRename('fan2')" title="Rename">✎</button></span><span id="fan2" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan3"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan3"><span id="lbl-fan3" class="truncate">Fan #3:</span><button class="fan-edit no-drag" onclick="startFanRename('fan3')" title="Rename">✎</button></span><span id="fan3" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan4"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan4"><span id="lbl-fan4" class="truncate">Fan #4:</span><button class="fan-edit no-drag" onclick="startFanRename('fan4')" title="Rename">✎</button></span><span id="fan4" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan5"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan5"><span id="lbl-fan5" class="truncate">Fan #5:</span><button class="fan-edit no-drag" onclick="startFanRename('fan5')" title="Rename">✎</button></span><span id="fan5" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan6"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan6"><span id="lbl-fan6" class="truncate">Fan #6:</span><button class="fan-edit no-drag" onclick="startFanRename('fan6')" title="Rename">✎</button></span><span id="fan6" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
+                            <div class="flex justify-between items-center gap-2" id="row-fan7"><span class="flex items-center gap-1.5 min-w-0" id="fanlbl-fan7"><span id="lbl-fan7" class="truncate">Fan #7:</span><button class="fan-edit no-drag" onclick="startFanRename('fan7')" title="Rename">✎</button></span><span id="fan7" class="font-bold text-neutral-300 shrink-0">N/A</span></div>
                         </div>
 
                         <!-- Storage Sub-Card: every connected drive (letter + temperature) -->
-                        <div id="sensor-card-storage" class="bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm sm:col-span-2 lg:col-span-4">
+                        <div id="sensor-card-storage" data-key="storage" class="sub-card bg-rd-body card-inner border border-neutral-700/40 p-4 rounded space-y-2 relative shadow-sm sm:col-span-2 lg:col-span-4">
                             <div class="flex justify-between items-center border-b border-neutral-700/30 pb-1.5">
-                                <h3 class="text-neutral-400 font-bold">Storage</h3>
+                                <h3 class="text-neutral-400 font-bold flex items-center gap-1.5"><span class="sub-drag text-neutral-500 hover:text-neutral-300" title="Drag to move">⋮⋮</span>Storage</h3>
                                 <button onclick="toggleSensorSubCard('storage')" class="no-drag px-2 py-0.5 rounded bg-neutral-950/80 hover:bg-neutral-900 text-neutral-300 border border-neutral-700/50 text-xs font-bold transition">Hide</button>
                             </div>
                             <div id="storage-list" class="flex flex-wrap gap-2">
@@ -1210,6 +1218,118 @@ DASHBOARD_HTML = """
             applySensorSubCardsState();
         }
 
+        // ===== Fan names (saved on the PC in fan_names.json, like the RGB header names) =====
+        const FAN_DEFAULTS = { fan1: 'Fan #1', fan2: 'Dual Pump', fan3: 'Fan #3', fan4: 'Fan #4', fan5: 'Fan #5', fan6: 'Fan #6', fan7: 'Fan #7' };
+        let fanNames = {};
+        function fanLabel(slot) { return fanNames[slot] || FAN_DEFAULTS[slot]; }
+        function renderFanLabels() {
+            for (const slot in FAN_DEFAULTS) {
+                const box = document.getElementById('fanlbl-' + slot);
+                if (!box || box.dataset.editing === '1') continue;
+                const lbl = document.createElement('span');
+                lbl.id = 'lbl-' + slot; lbl.className = 'truncate'; lbl.textContent = fanLabel(slot) + ':';
+                const btn = document.createElement('button');
+                btn.className = 'fan-edit no-drag'; btn.title = 'Rename'; btn.textContent = '✎';
+                btn.addEventListener('click', () => startFanRename(slot));
+                box.replaceChildren(lbl, btn);
+            }
+        }
+        function startFanRename(slot) {
+            const box = document.getElementById('fanlbl-' + slot);
+            if (!box || box.dataset.editing === '1') return;
+            box.dataset.editing = '1';
+            const input = document.createElement('input');
+            input.type = 'text'; input.maxLength = 24; input.placeholder = FAN_DEFAULTS[slot];
+            input.value = fanNames[slot] || '';
+            input.className = 'no-drag w-full min-w-0 bg-rd-body card-input border border-neutral-600 rounded px-2 py-1 text-neutral-200 outline-none text-xs';
+            const save = document.createElement('button');
+            save.className = 'no-drag px-2 py-1 rounded bg-neutral-300 text-black border border-neutral-300 font-bold text-xs'; save.textContent = 'Save';
+            const cancel = document.createElement('button');
+            cancel.className = 'no-drag px-2 py-1 rounded bg-neutral-950/60 text-neutral-300 border border-neutral-700/50 font-bold text-xs'; cancel.textContent = 'Cancel';
+            const done = () => { box.dataset.editing = '0'; renderFanLabels(); };
+            const commit = () => {
+                const name = input.value.trim().slice(0, 24);
+                if (name) fanNames[slot] = name; else delete fanNames[slot];
+                socket.emit('save_fan_name', { slot: slot, name: name });
+                done();
+            };
+            save.addEventListener('click', commit);
+            cancel.addEventListener('click', done);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') done(); });
+            [input, save, cancel].forEach(el => { el.addEventListener('pointerdown', ev => ev.stopPropagation()); el.addEventListener('mousedown', ev => ev.stopPropagation()); });
+            box.replaceChildren(input, save, cancel);
+            input.focus();
+        }
+
+        // ===== Vault Diagnostics panels: drag to reorder, order remembered in this browser =====
+        const SUB_ORDER_KEY = 'valt87_sensor_order';
+        function saveSubCardOrder() {
+            const order = Array.from(document.querySelectorAll('#sensor-grid-container > .sub-card')).map(c => c.dataset.key);
+            try { localStorage.setItem(SUB_ORDER_KEY, JSON.stringify(order)); } catch (e) {}
+        }
+        function restoreSubCardOrder() {
+            const box = document.getElementById('sensor-grid-container');
+            let order = null;
+            try { order = JSON.parse(localStorage.getItem(SUB_ORDER_KEY) || 'null'); } catch (e) {}
+            if (!box || !Array.isArray(order)) return;
+            order.forEach(key => {
+                const card = box.querySelector(':scope > .sub-card[data-key="' + String(key).replace(/[^a-z]/g, '') + '"]');
+                if (card) box.appendChild(card);
+            });
+        }
+
+        // Drag with a finger (and optionally a mouse): hold the handle and move; the page scrolls at the edges.
+        function makeSortable(container, itemSel, handleSel, onDone, withMouse) {
+            if (!container) return;
+            container.addEventListener('pointerdown', (e) => {
+                if (e.button > 0 || (e.pointerType === 'mouse' && !withMouse)) return;
+                const handle = e.target.closest(handleSel);
+                if (!handle || !container.contains(handle)) return;
+                const item = handle.closest(itemSel);
+                if (!item || item.parentElement !== container) return;
+                e.preventDefault();
+                let x = e.clientX, y = e.clientY, raf = 0, over = null;
+                item.classList.add('dragging');
+                const root = document.documentElement, oldAnchor = root.style.overflowAnchor;
+                root.style.overflowAnchor = 'none';          // stop the page from jumping while cards move
+                const place = () => {
+                    const hit = document.elementFromPoint(x, y);
+                    const target = hit && hit.closest(itemSel);
+                    if (over && over !== target) over.classList.remove('drag-over');
+                    over = (target && target !== item && target.parentElement === container) ? target : null;
+                    if (!over) return;
+                    over.classList.add('drag-over');
+                    const items = Array.from(container.querySelectorAll(':scope > ' + itemSel));
+                    if (items.indexOf(item) < items.indexOf(over)) over.after(item); else over.before(item);
+                };
+                const tick = () => {
+                    const edge = 70, h = window.innerHeight;
+                    let dy = 0;
+                    if (y < edge) dy = -Math.ceil((edge - y) / 4);
+                    else if (y > h - edge) dy = Math.ceil((y - (h - edge)) / 4);
+                    if (dy) { window.scrollBy(0, dy); place(); }
+                    raf = requestAnimationFrame(tick);
+                };
+                raf = requestAnimationFrame(tick);
+                const move = (ev) => { if (ev.pointerId !== e.pointerId) return; x = ev.clientX; y = ev.clientY; place(); };
+                // listen on the whole page: moving the card in the page makes the browser drop the handle's grip
+                const end = (ev) => {
+                    if (ev.pointerId !== e.pointerId) return;
+                    cancelAnimationFrame(raf);
+                    document.removeEventListener('pointermove', move);
+                    document.removeEventListener('pointerup', end);
+                    document.removeEventListener('pointercancel', end);
+                    item.classList.remove('dragging');
+                    if (over) over.classList.remove('drag-over');
+                    root.style.overflowAnchor = oldAnchor;
+                    onDone();
+                };
+                document.addEventListener('pointermove', move);
+                document.addEventListener('pointerup', end);
+                document.addEventListener('pointercancel', end);
+            });
+        }
+
         function toggleHalfWidth(cardId) {
             const card = document.getElementById(cardId);
             if (!card) return;
@@ -1325,6 +1445,7 @@ DASHBOARD_HTML = """
         function resetLayout() {
             localStorage.removeItem('remotedash_dash_layout_v3');
             localStorage.removeItem('remotedash_sensor_subcards_state_v2');
+            localStorage.removeItem(SUB_ORDER_KEY);
             location.reload();
         }
 
@@ -1648,6 +1769,7 @@ DASHBOARD_HTML = """
             box.replaceChildren(frag);
         }
         socket.on('zone_names_update', (names) => { zoneNames = names || {}; renderDevices(); });
+        socket.on('fan_names_update', (names) => { fanNames = names || {}; renderFanLabels(); });
 
         function setSwatch(hex) { colorPicker.value = hex; hexInput.value = hex.replace('#', '').toUpperCase(); updatePreview(hex, true); }
         function applyHexBox(final) {
@@ -1700,6 +1822,7 @@ DASHBOARD_HTML = """
                 data.profiles.forEach(p => { const opt = document.createElement('option'); opt.value = p; opt.innerText = p; pSelect.appendChild(opt); });
             }
             if (data.zone_names) zoneNames = data.zone_names;
+            if (data.fan_names) { fanNames = data.fan_names; renderFanLabels(); }
             if (data.devices) {
                 hwDevices = data.devices;
                 if (activeTarget.deviceId !== 'all' && !hwDevices[parseInt(activeTarget.deviceId, 10)]) activeTarget = { deviceId: 'all', zoneId: 'all' };
@@ -2111,8 +2234,11 @@ DASHBOARD_HTML = """
         window.addEventListener('DOMContentLoaded', () => {
             applyVaultInstant(vaultOpen);
             restoreLayoutState();
+            restoreSubCardOrder();
             restoreSensorSubCardsState();
             initDragAndDrop();
+            makeSortable(gridContainer, '.dash-card', '.drag-handle', saveLayoutState, false);
+            makeSortable(document.getElementById('sensor-grid-container'), '.sub-card', '.sub-drag', saveSubCardOrder, true);
             syncLazyContent();
             applySensors(sensorsOn);
             applyCastStream(castStreamOn, false);
@@ -2994,6 +3120,28 @@ def save_zone_names(names):
         json.dump(names, f, indent=2, ensure_ascii=False)
     os.replace(tmp, ZONE_NAMES_FILE)
 
+# ---- Fan names (Cooling card): saved next to this script in fan_names.json ----
+FAN_NAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fan_names.json")
+FAN_SLOTS = tuple(f"fan{i}" for i in range(1, 8))
+_fan_names_lock = threading.Lock()
+
+def load_fan_names():
+    # {"fan1": "CPU Fan", ...} - re-read each time so hand edits are picked up
+    try:
+        with open(FAN_NAMES_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {k: str(v).strip()[:24] for k, v in raw.items() if k in FAN_SLOTS and isinstance(v, str) and v.strip()}
+
+def save_fan_names(names):
+    tmp = FAN_NAMES_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(names, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, FAN_NAMES_FILE)
+
 def build_devices_payload(client):
     """Devices + zones as the page needs them. 'key' values are the names used in zone_names.json."""
     devices, seen = [], {}
@@ -3022,7 +3170,7 @@ def _hardware_payload():
         except Exception:
             pass
     return {'is_connected': is_connected, 'devices': devices_data,
-            'profiles': profiles, 'zone_names': load_zone_names()}
+            'profiles': profiles, 'zone_names': load_zone_names(), 'fan_names': load_fan_names()}
 
 @socketio.on('connect')
 def handle_connect():
@@ -3073,6 +3221,26 @@ def handle_save_zone_name(data):
         except OSError as e:
             print("[Zone names] could not save:", e)
     socketio.emit('zone_names_update', names)
+
+@socketio.on('save_fan_name')
+def handle_save_fan_name(data):
+    if not isinstance(data, dict):
+        return
+    slot = str(data.get('slot', ''))
+    if slot not in FAN_SLOTS:
+        return
+    name = re.sub(r'[\x00-\x1f\x7f]', '', str(data.get('name', ''))).strip()[:24]
+    with _fan_names_lock:
+        names = load_fan_names()
+        if name:
+            names[slot] = name
+        else:
+            names.pop(slot, None)
+        try:
+            save_fan_names(names)
+        except OSError as e:
+            print("[Fan names] could not save:", e)
+    socketio.emit('fan_names_update', names)
 
 @socketio.on('update_color_state')
 def handle_color_update(data):

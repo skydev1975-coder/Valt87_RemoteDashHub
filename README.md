@@ -51,7 +51,7 @@ A **Vault Door ON/OFF** switch sits in the header.
 ### Cards
 | Card | What it does |
 |---|---|
-| 📟 **Vault Diagnostics** | Live CPU, GPU, DDR (RAM), cooling fans and storage (drive letter, temperature, space used) from LibreHardwareMonitor |
+| 📟 **Vault Diagnostics** | Live CPU, GPU, DDR (RAM), cooling fans and storage (drive letter, temperature, space used) from LibreHardwareMonitor. Rename any fan with ✎, and drag the panels into your own order |
 | **Reactor Lighting** | OpenRGB control: color picker, swatches, brightness, per-device and per-zone targeting, OpenRGB profiles, **Rescan** button, renameable zone names |
 | 🛠️ **Vault Rig Schematic** | Animated picture of your rig with live readings |
 | 📼 **Archive Tape Deck** | Plays your own audio files or a whole folder in the browser |
@@ -80,12 +80,14 @@ Tuned for portrait phones (tested on a Samsung Galaxy S23) as well as desktop br
 
 Every card can be moved, resized and folded away, so you can set up the dashboard however you like:
 
-- **Move:** drag a card by its **⋮⋮** handle and drop it where you want it.
+- **Move:** drag a card by its **⋮⋮** handle and drop it where you want it. Works with a mouse and with your finger on a phone. Hold near the top or bottom of the screen to scroll while dragging.
+- **Vault Diagnostics panels:** CPU, GPU, DDR, Cooling and Storage each have their own **⋮⋮** handle, so you can put them in any order.
+- **Rename fans:** tap **✎** next to a fan in Cooling, type a name (like *CPU Radiator*) and press **Save**. Leave it empty to go back to the default name.
 - **Span:** switches a card between half and full width (on wider screens; phones show one card per row).
 - **Hide:** folds a card down to its title bar. Click it again to open the card back up.
-- **🔄 Reset Dashboard:** puts every card back to the default layout.
+- **🔄 Reset Dashboard:** puts every card and panel back to the default layout (your fan names stay).
 
-Your layout is saved in your browser, so each phone, tablet or PC keeps its own setup.
+Your layout is saved in your browser, so each phone, tablet or PC keeps its own setup. Fan names are saved on the PC, so every device sees the same names.
 
 ## Requirements
 
@@ -217,6 +219,7 @@ PORT=8080 python3 Valt87_RDH.py
 | File | Purpose |
 |---|---|
 | `zone_names.json` | Your custom RGB zone names. Created next to the script when you rename a zone, either in the app or by editing the file. |
+| `fan_names.json` | Your custom fan names in the Cooling panel. Created next to the script when you rename a fan, either in the app or by editing the file. |
 | `spotify_playlist.json` | Your saved Music Streamer playlist. Created when you press Tune; Reset deletes it and returns to the default playlist. |
 | `steam_games.lua` | *Optional.* The Steam scanner used by Game Locker (needs `lupa`). The same script is built into `Valt87_RDH.py`, so the hub works without this file. Edit it to change how games are found. |
 
