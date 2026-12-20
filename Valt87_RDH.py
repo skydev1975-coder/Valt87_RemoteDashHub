@@ -30,7 +30,7 @@ OPENRGB_HOST = os.environ.get('OPENRGB_HOST', '127.0.0.1')       # OpenRGB SDK s
 OPENRGB_PORT = int(os.environ.get('OPENRGB_PORT', 6742))
 LHM_URL = os.environ.get('LHM_URL', 'http://localhost:8085/data.json')   # LibreHardwareMonitor web server
 WEB_PORT = int(os.environ.get('PORT', 5010))                      # dashboard port
-APP_VERSION = '1.0.11'
+APP_VERSION = '1.0.12'
 UPDATE_REPO = os.environ.get('UPDATE_REPO', 'skydev1975-coder/Valt87_RemoteDashHub')                   # 'user/repo' on GitHub; only used when someone clicks 'Check for updates'
 
 orgb_client = None
@@ -1983,7 +1983,38 @@ DASHBOARD_HTML = """
 
         // ===== Storage sub-card =====
         let lastStorageSig = '';
+        let storageEditing = false;       // while a drive is being renamed, the card is not redrawn under the cursor
+        function renameDrive(d, labelBox) {
+            storageEditing = true;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 24;
+            input.value = d.label || '';
+            input.placeholder = 'Drive ' + d.letter;
+            input.className = 'no-drag w-full min-w-0 bg-neutral-900 border border-neutral-600 rounded px-1.5 py-0.5 text-neutral-200 text-xs font-mono';
+            let done = false;
+            const finish = (save) => {
+                if (done) return;
+                done = true;
+                const finishUp = () => { storageEditing = false; lastStorageSig = ''; updateTelemetryDashboard(); };
+                if (!save) { finishUp(); return; }
+                fetch('/drives/rename', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ letter: d.letter, name: input.value })
+                }).catch(() => {}).finally(finishUp);
+            };
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') finish(true);
+                else if (e.key === 'Escape') finish(false);
+            });
+            input.addEventListener('blur', () => finish(true));
+            labelBox.replaceChildren(input);
+            input.focus();
+            input.select();
+        }
         function renderStorage(list) {
+            if (storageEditing) return;
             const sig = JSON.stringify(list);
             if (sig === lastStorageSig) return;
             lastStorageSig = sig;
@@ -1998,7 +2029,17 @@ DASHBOARD_HTML = """
                 const top = document.createElement('div');
                 top.className = 'flex items-center justify-between gap-3';
                 const l = document.createElement('span');
-                l.textContent = 'Drive ' + d.letter;
+                l.className = 'flex items-center gap-1.5 min-w-0';
+                const ltxt = document.createElement('span');
+                ltxt.className = 'truncate';
+                ltxt.textContent = d.label || ('Drive ' + d.letter);
+                const pen = document.createElement('button');
+                pen.type = 'button';
+                pen.className = 'no-drag text-neutral-500 hover:text-neutral-200 text-xs leading-none';
+                pen.title = 'Rename this drive';
+                pen.textContent = '\u270E';
+                pen.addEventListener('click', () => renameDrive(d, l));
+                l.append(ltxt, pen);
                 const t = document.createElement('span');
                 t.className = 'font-bold text-neutral-300';
                 t.textContent = d.temp ? d.temp + ' °C' : 'N/A';
@@ -2015,6 +2056,13 @@ DASHBOARD_HTML = """
                     pct.className = 'text-[10px] text-neutral-400 font-mono';
                     pct.textContent = d.used_pct + '% used';
                     chip.append(bar, pct);
+                }
+                if (d.read_pct !== null && d.read_pct !== undefined) {
+                    const io = document.createElement('div');
+                    io.className = 'text-[10px] text-neutral-400 font-mono';
+                    io.title = 'Live disk activity, same as Task Manager';
+                    io.textContent = 'Read ' + d.read_pct + '%  Write ' + d.write_pct + '%';
+                    chip.appendChild(io);
                 }
                 frag.appendChild(chip);
             });
@@ -2348,7 +2396,7 @@ def _load_ram_wmi():
 threading.Thread(target=_load_ram_wmi, daemon=True).start()
 
 # ---- Storage devices: drive letter + temperature (temps come from LibreHardwareMonitor) ----
-_disk_map = {"sig": None, "letters": {}}     # "C" -> physical disk name
+_disk_map = {"sig": None, "letters": {}, "sizes": {}, "busy": False, "retry_at": 0.0}     # "C" -> physical disk name / size in GB
 _disk_map_lock = threading.Lock()
 
 def _norm_name(s):
@@ -2357,23 +2405,149 @@ def _norm_name(s):
 def _refresh_disk_map():
     """Windows: which physical disk owns which drive letter. Runs only when the set of drives changes."""
     letters = {}
+    sizes = {}
     try:
-        ps = ("Get-Partition | Where-Object { $_.DriveLetter } | ForEach-Object { "
-              "$d = Get-Disk -Number $_.DiskNumber; "
-              "[pscustomobject]@{L=[string]$_.DriveLetter; N=$d.FriendlyName} } | ConvertTo-Json -Compress")
+        ps = ("$disks = @{}; Get-Disk | ForEach-Object { $disks[[int]$_.Number] = $_ }; "
+              "Get-Partition | Where-Object { $_.DriveLetter } | ForEach-Object { "
+              "$d = $disks[[int]$_.DiskNumber]; "
+              "[pscustomobject]@{L=[string]$_.DriveLetter; N=$d.FriendlyName; S=[double]$d.Size} } | ConvertTo-Json -Compress")
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                           capture_output=True, text=True, timeout=12, creationflags=0x08000000)
+                           capture_output=True, text=True, timeout=60, creationflags=0x08000000)
         if r.returncode == 0 and r.stdout.strip():
             data = json.loads(r.stdout.strip())
             for item in (data if isinstance(data, list) else [data]):
                 letters[str(item.get("L", "")).upper()] = item.get("N") or ""
+                try:
+                    sizes[str(item.get("L", "")).upper()] = float(item.get("S") or 0) / 1024**3
+                except (TypeError, ValueError):
+                    pass
     except Exception as e:
         print("Disk map error:", e)
     with _disk_map_lock:
-        _disk_map["letters"] = letters
+        _disk_map["busy"] = False
+        if letters:
+            _disk_map["letters"] = letters
+            _disk_map["sizes"] = sizes
+        else:                                       # nothing came back: try again in 30 s instead of never
+            _disk_map["sig"] = None
+            _disk_map["retry_at"] = time.time() + 30
+
+# ---- Live disk Read / Write activity (%), Windows performance counters, same numbers as Task Manager ----
+_pdh = {"state": 0, "q": None, "r": None, "w": None}     # state: 0 not started, 1 ready, -1 unavailable
+
+def _pdh_setup():
+    import ctypes
+    H, P, U = ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t
+    d = ctypes.WinDLL("pdh")
+    d.PdhOpenQueryW.argtypes = [ctypes.c_wchar_p, U, P]
+    d.PdhAddEnglishCounterW.argtypes = [H, ctypes.c_wchar_p, U, P]
+    d.PdhCollectQueryData.argtypes = [H]
+    d.PdhGetFormattedCounterArrayW.argtypes = [H, ctypes.c_uint32, P, P, ctypes.c_void_p]
+    q = ctypes.c_void_p()
+    st = d.PdhOpenQueryW(None, 0, ctypes.byref(q))
+    if st != 0:
+        raise OSError("PdhOpenQuery 0x%X" % (st & 0xFFFFFFFF))
+    r = ctypes.c_void_p()
+    w = ctypes.c_void_p()
+    st = d.PdhAddEnglishCounterW(q, "\\PhysicalDisk(*)\\% Disk Read Time", 0, ctypes.byref(r))
+    st2 = d.PdhAddEnglishCounterW(q, "\\PhysicalDisk(*)\\% Disk Write Time", 0, ctypes.byref(w))
+    if st != 0 or st2 != 0:
+        raise OSError("PdhAddCounter 0x%X 0x%X" % (st & 0xFFFFFFFF, st2 & 0xFFFFFFFF))
+    d.PdhCollectQueryData(q)
+    _pdh.update(state=1, d=d, q=q, r=r, w=w)
+
+def _pdh_values(counter):
+    """{instance name: percent} for one counter."""
+    import ctypes
+
+    class _Val(ctypes.Structure):
+        _fields_ = [("CStatus", ctypes.c_uint32), ("v", ctypes.c_double)]
+
+    class _Item(ctypes.Structure):
+        _fields_ = [("name", ctypes.c_wchar_p), ("val", _Val)]
+
+    d = _pdh["d"]
+    size = ctypes.c_uint32(0)
+    count = ctypes.c_uint32(0)
+    d.PdhGetFormattedCounterArrayW(counter, 0x200, ctypes.byref(size), ctypes.byref(count), None)   # 0x200 = double
+    if not size.value:
+        return {}
+    buf = ctypes.create_string_buffer(size.value)
+    if d.PdhGetFormattedCounterArrayW(counter, 0x200, ctypes.byref(size), ctypes.byref(count), buf) != 0:
+        return {}
+    items = ctypes.cast(buf, ctypes.POINTER(_Item))
+    return {items[i].name: items[i].val.v for i in range(count.value)}
+
+def disk_activity_by_letter():
+    """Windows: {"C": (read %, write %)}. Empty if the counters are not available; the card then just hides the line."""
+    if sys.platform != "win32" or _pdh["state"] == -1:
+        return {}
+    try:
+        if _pdh["state"] == 0:
+            _pdh_setup()
+        _pdh["d"].PdhCollectQueryData(_pdh["q"])
+        return _parse_activity(_pdh_values(_pdh["r"]), _pdh_values(_pdh["w"]))
+    except Exception as e:
+        print("Disk activity unavailable:", e, flush=True)
+        _pdh["state"] = -1
+        return {}
+
+def _parse_activity(reads, writes):
+    """Counter instances look like '0 C:' or '1 D: E:' (disk number, then its drive letters)."""
+    out = {}
+    for inst, rv in reads.items():
+        wv = writes.get(inst, 0.0)
+        for tok in inst.split()[1:]:
+            if tok.endswith(":"):
+                out[tok[:-1].upper()] = (min(100, max(0, int(round(rv)))), min(100, max(0, int(round(wv)))))
+    return out
+
+# ---- Drive names: rename a drive card (saved next to this script in drive_names.json, same for every browser) ----
+DRIVE_NAMES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drive_names.json")
+_drive_names_lock = threading.Lock()
+_drive_names = None
+
+def load_drive_names():
+    global _drive_names
+    with _drive_names_lock:
+        if _drive_names is None:
+            try:
+                with open(DRIVE_NAMES_FILE, encoding="utf-8") as f:
+                    data = json.load(f)
+                _drive_names = {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+            except Exception:
+                _drive_names = {}
+        return dict(_drive_names)
+
+def save_drive_name(key, name):
+    """Empty name = back to the default 'Drive X:' label."""
+    load_drive_names()
+    with _drive_names_lock:
+        if name:
+            _drive_names[key] = name
+        else:
+            _drive_names.pop(key, None)
+        tmp = DRIVE_NAMES_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(_drive_names, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, DRIVE_NAMES_FILE)
+
+@app.route('/drives/rename', methods=['POST'])
+def drives_rename():
+    data = request.get_json(silent=True) or {}
+    key = str(data.get('letter', '')).strip()[:64]
+    name = re.sub(r"[\x00-\x1f<>]", "", str(data.get('name', ''))).strip()[:24]
+    if not key:
+        return jsonify({"ok": False}), 400
+    try:
+        save_drive_name(key, name)
+    except OSError as e:
+        print("Drive name save error:", e, flush=True)
+        return jsonify({"ok": False}), 500
+    return jsonify({"ok": True, "name": name})
 
 def extract_lhm_storage(root):
-    """Walk the LibreHardwareMonitor tree and return [(device_name, temp_float_or_None)]."""
+    """Walk the LibreHardwareMonitor tree and return [(device_name, temp_float_or_None, size_gb_or_None)]."""
     found = []
 
     def leaves(n):
@@ -2397,12 +2571,22 @@ def extract_lhm_storage(root):
                         best = v
         return best
 
+    def total_of(n):
+        """Size of the disk in GB from the 'Total Space' sensor (used to match USB drives whose Windows name differs)."""
+        for l in leaves(n):
+            if (l.get("Text") or "").strip().lower() == "total space":
+                m = re.search(r"(\d+(?:[.,]\d+)?)\s*([KMGT]?B)", l.get("Value") or "", re.I)
+                if m:
+                    mult = {"KB": 1 / 1024**2, "MB": 1 / 1024, "GB": 1, "TB": 1024}.get(m.group(2).upper(), 1)
+                    return float(m.group(1).replace(",", ".")) * mult
+        return None
+
     def walk(node):
         children = node.get("Children") or []
         img = (node.get("ImageURL") or "").lower()
         hid = (node.get("HardwareId") or "").lower()
         if children and (any(k in img for k in ("hdd", "ssd", "nvme")) or hid.startswith(("/hdd", "/ssd", "/nvme", "/storage"))):
-            found.append(((node.get("Text") or "").strip(), temp_of(node)))
+            found.append(((node.get("Text") or "").strip(), temp_of(node), total_of(node)))
             return True
         hit = False
         for c in children:
@@ -2413,7 +2597,7 @@ def extract_lhm_storage(root):
         # fallback marker: storage hardware owns a "Used Space" load sensor
         if any(c.get("Children") for c in children) and \
            any((l.get("Text") or "").strip().lower() == "used space" for l in leaves(node)):
-            found.append(((node.get("Text") or "").strip(), temp_of(node)))
+            found.append(((node.get("Text") or "").strip(), temp_of(node), total_of(node)))
             return True
         return False
 
@@ -2441,25 +2625,43 @@ def build_storage_list(lhm_storage):
             drives[p.mountpoint] = p.mountpoint
     sig = tuple(sorted(drives))
     with _disk_map_lock:
-        changed = sig != _disk_map["sig"]
+        changed = sig != _disk_map["sig"] and not _disk_map["busy"] and time.time() >= _disk_map["retry_at"]
         if changed:
             _disk_map["sig"] = sig
+            _disk_map["busy"] = True
     if changed and sys.platform == "win32":
         threading.Thread(target=_refresh_disk_map, daemon=True).start()
+    elif changed:
+        with _disk_map_lock:
+            _disk_map["busy"] = False
     with _disk_map_lock:
         letter_to_disk = dict(_disk_map["letters"])
+        letter_to_size = dict(_disk_map["sizes"])
+    # LibreHardwareMonitor drives that no Windows disk name matches (USB enclosures report the bridge name, e.g. "SABRENT")
+    win_names = [_norm_name(n) for n in letter_to_disk.values() if n]
+    unclaimed = [(n, t, g) for n, t, g in lhm_storage
+                 if not any(_norm_name(n) and (_norm_name(n) == w or _norm_name(n) in w or w in _norm_name(n)) for w in win_names)]
 
+    activity = disk_activity_by_letter()
+    custom = load_drive_names()
     result = []
     for lt in sorted(drives):
         disk = letter_to_disk.get(lt.rstrip(":").upper(), "")
         temp = None
         if disk:
             nd = _norm_name(disk)
-            for name, t in lhm_storage:
+            for name, t, _g in lhm_storage:
                 nn = _norm_name(name)
                 if nn and (nn == nd or nn in nd or nd in nn):
                     temp = t
                     break
+            if temp is None:                       # name did not match: use the disk size instead (within 2%)
+                sz = letter_to_size.get(lt.rstrip(":").upper())
+                if sz:
+                    for name, t, g in unclaimed:
+                        if g and abs(g - sz) <= 0.02 * sz:
+                            temp = t
+                            break
         if temp is None and len(lhm_storage) == 1 and len(set(letter_to_disk.values())) <= 1:
             temp = lhm_storage[0][1]
         used_pct = used_gb = total_gb = None
@@ -2472,8 +2674,10 @@ def build_storage_list(lhm_storage):
             total_gb = round(du.total / 1024**3, 1)
         except Exception:
             pass                                   # drive not ready (empty card reader, sleeping network share)
-        result.append({"letter": lt, "temp": (str(int(round(temp))) if temp is not None else None), "name": disk,
-                       "used_pct": used_pct, "used_gb": used_gb, "total_gb": total_gb})
+        rw = activity.get(lt.rstrip(":").upper())
+        result.append({"letter": lt, "label": custom.get(lt, ""), "temp": (str(int(round(temp))) if temp is not None else None), "name": disk,
+                       "used_pct": used_pct, "used_gb": used_gb, "total_gb": total_gb,
+                       "read_pct": rw[0] if rw else None, "write_pct": rw[1] if rw else None})
     return result
 
 # ---- Steam: a Lua script reads the library files, Python only provides folder listing + launching ----

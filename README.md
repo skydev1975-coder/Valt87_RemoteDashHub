@@ -51,7 +51,7 @@ A **Vault Door ON/OFF** switch sits in the header.
 ### Cards
 | Card | What it does |
 |---|---|
-| 📟 **Vault Diagnostics** | Live CPU, GPU, DDR (RAM), cooling fans and storage (drive letter, temperature, space used) from LibreHardwareMonitor. Rename any fan with ✎, and drag the panels into your own order |
+| 📟 **Vault Diagnostics** | Live CPU, GPU, DDR (RAM), cooling fans and storage (drive letter, temperature, space used and live Read / Write %) from LibreHardwareMonitor. Rename any drive with the ✎ next to its name (saved in `drive_names.json`). Rename any fan with ✎, and drag the panels into your own order |
 | **Reactor Lighting** | OpenRGB control: color picker, swatches, brightness, per-device and per-zone targeting, OpenRGB profiles, **Rescan** button, renameable zone names |
 | 🛠️ **Vault Rig Schematic** | Animated picture of your rig with live readings |
 | 📼 **Archive Tape Deck** | Plays your own audio files or a whole folder in the browser |
@@ -68,7 +68,7 @@ A **Vault Door ON/OFF** switch sits in the header.
 ### Dashboard tools
 - Drag cards to reorder them; **Span** and **Hide** buttons on each card
 - **DPI** and **FONTS** size controls, and **Reset Dashboard**
-- **Check for updates**: only runs when you click it. It reads the latest release number from GitHub and never downloads or installs anything. Publish each version as a GitHub release tagged like `v1.0.10` (the `APP_VERSION` at the top of `Valt87_RDH.py`).
+- **Check for updates**: only runs when you click it. It reads the latest release number from GitHub and never downloads or installs anything. Publish each version as a GitHub release tagged like `v1.0.12` (the `APP_VERSION` at the top of `Valt87_RDH.py`).
 - Your layout and settings are saved in the browser
 
 ### Made for phones
@@ -199,7 +199,7 @@ You can change these with environment variables. No code edits needed.
 | `OPENRGB_HOST` | `127.0.0.1` | Address of the OpenRGB SDK server |
 | `OPENRGB_PORT` | `6742` | OpenRGB SDK port |
 | `LHM_URL` | `http://localhost:8085/data.json` | LibreHardwareMonitor data address |
-| `UPDATE_REPO` | `skydev1975-coder/Valt87_RDH` | GitHub repo used by "Check for updates" |
+| `UPDATE_REPO` | `skydev1975-coder/Valt87_RemoteDashHub` | GitHub repo used by "Check for updates" |
 | `SECRET_KEY` | random | Flask secret key |
 
 Example (Windows):
